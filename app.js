@@ -666,7 +666,7 @@ function showLogin(msg){
  const l=document.getElementById('login');l.hidden=false;
  l.innerHTML='<div class="login-l has-reel"><video id="ls-reel" muted loop playsinline preload="metadata" aria-hidden="true" tabindex="-1"></video><div class="sr-only"><div><div class="mono">'+LOGO_SVG+'</div><h1>NYANSATEK Gold</h1><p class="tag">'+esc(C.tagline)+'</p><p class="nt-line"><svg class="nt-logo" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><g fill="none" stroke="#D9A833" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"><path d="M32 32C32 21 24 15 18 20C12 25 15 34 24 34C29 34 32 31 32 32C32 40 40 47 46 43"/><path d="M32 32C32 21 40 15 46 20C52 25 49 34 40 34C36.4 34 33.6 32.6 32.4 30.8M30.2 33.6C27 39 20 45 18 43"/></g></svg><span>'+esc(C.product)+' by <b>NYANSATEK</b></span></p></div><ul><li><i></i>Your records are backed up automatically, under your own account</li><li><i></i>Staff get their own logins with their own access</li><li><i></i>Works from a phone, tablet, or the shop computer</li></ul></div></div>'+
   '<div class="login-r"><form class="login-card" id="lf"><h2>Sign in</h2><p class="sub">Use your business name (owner) or your staff username.</p>'+
-  '<label class="fld" style="margin-bottom:12px"><span>Business name or username</span><input id="lu" type="text" autocomplete="username"></label>'+
+  '<label class="fld" style="margin-bottom:12px"><span>Business name, username or email</span><input id="lu" type="text" autocomplete="username"></label>'+
   '<label class="fld"><span>Password</span><div class="pwwrap"><input id="lp" type="password" autocomplete="current-password"><button type="button" class="pwtoggle" data-pwtoggle="lp">Show</button></div></label>'+
   '<button class="btn pri" type="submit" style="margin-top:14px">Sign in</button>'+
   '<p id="lerr" class="demo" style="display:'+(msg?'block':'none')+';color:#c0392b">'+esc(msg||'')+'</p></form></div>';
@@ -680,8 +680,12 @@ function showLogin(msg){
   const btn=e.target.querySelector('button[type=submit]');btn.disabled=true;btn.textContent='Signing in…';
   try{
    let loginEmail=null;
-   const{data:row}=await sb.from('login_lookup').select('login_email').ilike('business_name',nameOrUser).maybeSingle();
-   loginEmail=row&&row.login_email;
+   // a login email (e.g. staff@gold.demo) is used as it is; otherwise look up the business name or staff username
+   if(nameOrUser.includes('@'))loginEmail=nameOrUser.toLowerCase();
+   if(!loginEmail){
+    const{data:row}=await sb.from('login_lookup').select('login_email').ilike('business_name',nameOrUser).maybeSingle();
+    loginEmail=row&&row.login_email;
+   }
    if(!loginEmail){
     const{data:staffRow}=await sb.from('staff_login_lookup').select('login_email').ilike('login_username',nameOrUser).maybeSingle();
     loginEmail=staffRow&&staffRow.login_email;
