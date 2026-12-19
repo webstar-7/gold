@@ -474,8 +474,11 @@ function renderGuide(el){
  const btn=(id,label)=>'<button type="button" class="btn sm" data-go="'+id+'">'+(label||'Open')+'</button>';
  const ol=items=>'<ol class="gd-steps">'+items.map(i=>'<li>'+i+'</li>').join('')+'</ol>';
  const sec=(id,title,body,open)=>'<details class="gd" id="gd-'+id+'"'+(open?' open':'')+'><summary>'+title+'</summary><div class="gd-b">'+body+'</div></details>';
- const reel='<div class="card gd-reel"><video muted loop playsinline autoplay preload="metadata" poster="assets/gold-reel.jpg" aria-label="A short tour of the app"><source src="assets/gold-reel.mp4" type="video/mp4"></video>'+
-  '<div><h3>A short tour</h3><p class="muted" style="margin:0">Weighing in and paying a seller, the day’s cash float, gold bought through the week, and a login for every member of staff.</p></div></div>';
+ // The narrated video guide for this user, at the top of the page (made from these written steps).
+ const who=owner?'owner':'staff';
+ const vLen={owner:'about 4 minutes',staff:'about a minute'}[who];
+ const guideVideo='<div class="card gd-video"><video controls playsinline preload="none" poster="assets/guides/gold-'+who+'.jpg" aria-label="Video guide: how to use NYANSATEK Gold"><source src="assets/guides/gold-'+who+'.mp4" type="video/mp4"></video>'+
+  '<h3>Watch: how to use NYANSATEK Gold</h3><p class="muted" style="margin:0">A narrated walkthrough of the steps below, '+vLen+'. Turn your sound on.</p></div>';
  const buy=open=>sec('buy','Buying gold from a seller',ol([
    'Open <b>Buy Gold</b>. '+btn('purchase'),
    'Choose the kind of gold at the top: <b>Refined</b>, <b>Box (raw/crude)</b>, or <b>Refined — New Karat Chart</b>.',
@@ -486,7 +489,7 @@ function renderGuide(el){
    'Need a receipt again? Find the purchase under <b>Recent purchases</b> and tap <b>Reprint</b>.']),open);
  const help='<div class="card gd-help"><b>Something not working?</b> '+(owner?'Call':'Ask the owner, or call')+' NYANSATEK support on <a href="tel:'+esc(C.vendorPhone)+'">0536 340 578</a>.</div>';
  if(!owner){
-  el.innerHTML='<div class="card gd-intro"><h2>How to use</h2><p class="muted">Everything you need to weigh in gold and pay a seller. Tap a heading to open it.</p></div>'+reel+
+  el.innerHTML=guideVideo+'<div class="card gd-intro"><h2>How to use</h2><p class="muted">Everything you need to weigh in gold and pay a seller. Tap a heading to open it.</p></div>'+
    sec('signin','Signing in','<p>Sign in with the <b>username</b> and password the owner created for you, not the business name.</p>')+
    buy(true)+help;
  }else{
@@ -500,8 +503,8 @@ function renderGuide(el){
    ['Ledger','ledger','The full record of purchases and dispatches, the profit report and your expenses.'],
    ['Settings','settings','Dealership name, phone and location for receipts, a backup of your data, and installing the app.']];
   const jump=[['setup','Setting up'],['screens','What each screen does'],['rates','Rates'],['buy','Buying gold'],['cash','Cash float'],['stock','Stock & dispatch'],['sellers','Sellers'],['staff','Staff'],['ledger','Ledger & profit'],['daily','Daily routine']];
-  el.innerHTML='<div class="card gd-intro"><h2>How to use '+esc(C.name)+'</h2><p class="muted">Everything you need to set up your dealership and run it day to day. Tap a heading to open it; the buttons take you straight to the right screen.</p>'+
-   '<div class="gd-jump">'+jump.map(j=>'<a href="#gd-'+j[0]+'" data-open="gd-'+j[0]+'">'+j[1]+'</a>').join('')+'</div></div>'+reel+
+  el.innerHTML=guideVideo+'<div class="card gd-intro"><h2>How to use '+esc(C.name)+'</h2><p class="muted">Everything you need to set up your dealership and run it day to day. Tap a heading to open it; the buttons take you straight to the right screen.</p>'+
+   '<div class="gd-jump">'+jump.map(j=>'<a href="#gd-'+j[0]+'" data-open="gd-'+j[0]+'">'+j[1]+'</a>').join('')+'</div></div>'+
    sec('setup','Setting up your dealership (do these in order)',ol([
     'Enter your dealership name, phone and location so they print on every receipt. '+btn('settings'),
     'Set today’s buying rates: <b>Rate per Pound</b> and <b>Rate per Blade</b>, and your resale rate. '+btn('stock'),
