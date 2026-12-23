@@ -4,7 +4,7 @@
      the saved copy is only used when the network fails
    - icons and pictures are served from the saved copy first, for speed
    - it NEVER stores anything from the database, sign-in or file storage */
-const VERSION = 'nyansatek-gold-v1';
+const VERSION = 'nyansatek-gold-v2';
 const SHELL = ['./', 'app.js', 'manifest.json', 'favicon.svg', 'icon-192.png', 'icon-512.png', 'assets/gold-reel.jpg', 'assets/gold-reel-tall.jpg'];
 const LIBS = /(^|\.)(cdn\.jsdelivr\.net|fonts\.googleapis\.com|fonts\.gstatic\.com)$/;
 

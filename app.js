@@ -682,13 +682,9 @@ function showLogin(msg){
    let loginEmail=null;
    // a login email (e.g. staff@gold.demo) is used as it is; otherwise look up the business name or staff username
    if(nameOrUser.includes('@'))loginEmail=nameOrUser.toLowerCase();
-   if(!loginEmail){
-    const{data:row}=await sb.from('login_lookup').select('login_email').ilike('business_name',nameOrUser).maybeSingle();
-    loginEmail=row&&row.login_email;
-   }
-   if(!loginEmail){
-    const{data:staffRow}=await sb.from('staff_login_lookup').select('login_email').ilike('login_username',nameOrUser).maybeSingle();
-    loginEmail=staffRow&&staffRow.login_email;
+   if(!loginEmail){ // one exact business name or staff username at a time (the lists themselves are private)
+    const{data:em}=await sb.rpc('resolve_login',{p_name:nameOrUser});
+    loginEmail=em||null;
    }
    if(!loginEmail)throw new Error('Business name / username or password is incorrect.');
    const{error:ae}=await sb.auth.signInWithPassword({email:loginEmail,password:pass});
