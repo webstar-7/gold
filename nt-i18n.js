@@ -21,7 +21,7 @@
    colon or asterisk are handled here, so "📋 Report Cards" and
    "Name:" only need "Report Cards" and "Name".
    Put data-no-translate on anything that must stay as it is.
-   Same file in School, Gold and HRMS: keep them identical.
+   Same file in School, Gold, HRMS and Resources (nt-i18n.js) and the Team Portal (js/nt-i18n-app.js): keep them identical.
    ============================================================ */
 (function () {
   var KEY = "nt_lang";
@@ -204,23 +204,30 @@
 
   // PDFs drawn with jsPDF (report cards, rosters, reports) and its autoTable plugin.
   function patchPdf() {
-    var J = window.jspdf && window.jspdf.jsPDF || window.jsPDF;
-    if (!J || !J.API || J.API.__ntFr) return;
-    J.API.__ntFr = true;
+    var ns = window.jspdf;
+    var J = ns && ns.jsPDF;
+    if (!J || J.__ntFr) return;
     var tx = function (v) { return typeof v === "string" ? t(v) : Array.isArray(v) ? v.map(tx) : v; };
-    var text = J.API.text;
-    J.API.text = function (s) { var a = Array.prototype.slice.call(arguments); a[0] = tx(s); return text.apply(this, a); };
-    var split = J.API.splitTextToSize;
-    if (split) J.API.splitTextToSize = function (s) { var a = Array.prototype.slice.call(arguments); a[0] = tx(s); return split.apply(this, a); };
-    var at = J.API.autoTable;
-    if (at) J.API.autoTable = function (o) {
-      if (o && typeof o === "object" && !Array.isArray(o)) {
-        var cell = function (c) { return typeof c === "string" ? t(c) : c && typeof c === "object" && typeof c.content === "string" ? Object.assign({}, c, { content: t(c.content) }) : c; };
-        var rows = function (r) { return Array.isArray(r) ? r.map(function (row) { return Array.isArray(row) ? row.map(cell) : row; }) : r; };
-        o = Object.assign({}, o, { head: rows(o.head), body: rows(o.body), foot: rows(o.foot) });
-      }
-      var a = Array.prototype.slice.call(arguments); a[0] = o; return at.apply(this, a);
-    };
+    var cell = function (c) { return typeof c === "string" ? t(c) : c && typeof c === "object" && typeof c.content === "string" ? Object.assign({}, c, { content: t(c.content) }) : c; };
+    var rows = function (r) { return Array.isArray(r) ? r.map(function (row) { return Array.isArray(row) ? row.map(cell) : row; }) : r; };
+    function dress(d) {
+      ["text", "splitTextToSize"].forEach(function (m) {
+        var f = d[m]; if (typeof f !== "function") return;
+        d[m] = function (s) { var a = Array.prototype.slice.call(arguments); a[0] = tx(s); return f.apply(d, a); };
+      });
+      var at = d.autoTable;
+      if (typeof at === "function") d.autoTable = function (o) {
+        var a = Array.prototype.slice.call(arguments);
+        if (o && typeof o === "object" && !Array.isArray(o)) a[0] = Object.assign({}, o, { head: rows(o.head), body: rows(o.body), foot: rows(o.foot) });
+        return at.apply(d, a);
+      };
+      return d;
+    }
+    // every new PDF document gets French text (each jsPDF document carries its own text functions)
+    var W = function () { var d = Object.create(J.prototype); var r = J.apply(d, arguments); return dress(r && typeof r === "object" ? r : d); };
+    W.prototype = J.prototype; Object.keys(J).forEach(function (k) { W[k] = J[k]; }); W.API = J.API; W.__ntFr = true;
+    try { ns.jsPDF = W; } catch (e) { /* read-only export */ }
+    if (window.jsPDF === J) window.jsPDF = W;
   }
 
   function translateAll() {
