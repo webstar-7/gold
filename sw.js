@@ -4,8 +4,8 @@
      the saved copy is only used when the network fails
    - icons and pictures are served from the saved copy first, for speed
    - it NEVER stores anything from the database, sign-in or file storage */
-const VERSION = 'nyansatek-gold-v3';
-const SHELL = ['./', 'app.js', 'manifest.json', 'favicon.svg', 'icon-192.png', 'icon-512.png', 'assets/gold-reel.jpg', 'assets/gold-reel-tall.jpg'];
+const VERSION = 'nyansatek-gold-v4';
+const SHELL = ['./', 'app.js', 'nt-i18n.js', 'nt-i18n-fr.js', 'manifest.json', 'favicon.svg', 'icon-192.png', 'icon-512.png', 'assets/gold-reel.jpg', 'assets/gold-reel-tall.jpg'];
 const LIBS = /(^|\.)(cdn\.jsdelivr\.net|fonts\.googleapis\.com|fonts\.gstatic\.com)$/;
 
 // Each file is saved on its own, so one missing file cannot stop the install.

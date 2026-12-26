@@ -50,9 +50,10 @@ const timeOf=ts=>{if(!ts)return '';const d=new Date(ts);return pad(d.getHours())
 const LOC_CUR={GHS:['GH₵',2,'Ghana cedi'],NGN:['\u20A6',2,'Nigerian naira'],XOF:['CFA ',0,'West African CFA franc'],XAF:['FCFA ',0,'Central African CFA franc'],LRD:['L$',2,'Liberian dollar'],USD:['$',2,'US dollar']};
 const LOC_CC={GH:['Ghana','GHS'],NG:['Nigeria','NGN'],TG:['Togo','XOF'],CI:['C\u00F4te d\u2019Ivoire','XOF'],CM:['Cameroon','XAF'],LR:['Liberia','USD']};
 let LOC={country:'GH',currency:'GHS',s:'GH₵',d:2};
-function applyLoc(o){const cc=(o&&LOC_CC[o.country])?o.country:'GH';const cu=(o&&LOC_CUR[o.currency])?o.currency:LOC_CC[cc][1];LOC={country:cc,currency:cu,s:LOC_CUR[cu][0],d:LOC_CUR[cu][1]};}
+function applyLoc(o){const cc=(o&&LOC_CC[o.country])?o.country:'GH';const cu=(o&&LOC_CUR[o.currency])?o.currency:LOC_CC[cc][1];LOC={country:cc,currency:cu,s:LOC_CUR[cu][0],d:LOC_CUR[cu][1]};if(window.NTI18N)NTI18N.setCountry(cc);} // French for TG, CI, CM (nt-i18n.js)
 const CURS=()=>LOC.s.trim();
-const money=n=>LOC.s+Number(n||0).toLocaleString('en-US',{minimumFractionDigits:LOC.d,maximumFractionDigits:LOC.d});
+// CFA is written the French way: 5 000 CFA (no decimals, symbol after)
+const money=n=>(LOC.currency==='XOF'||LOC.currency==='XAF')?Math.round(Number(n||0)).toLocaleString('fr-FR').replace(/[\u00a0\u202f]/g,'\u202f')+'\u00a0'+LOC.s.trim():LOC.s+Number(n||0).toLocaleString('en-US',{minimumFractionDigits:LOC.d,maximumFractionDigits:LOC.d});
 const sum=(a,f)=>a.reduce((s,x)=>s+(f?f(x):x),0);
 const firstName=n=>{n=String(n||'').replace(/^((mr|mrs|ms|dr|pharm|rev|pastor|elder|nurse|madam|hon|prof|deaconess|deacon)\.?\s+)+/i,'');return n.split(/\s+/)[0]||'';};
 const initials=n=>String(n||'?').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
@@ -280,7 +281,7 @@ K.print=html=>{
  f=document.createElement('iframe');f.id='printframe';f.setAttribute('aria-hidden','true');
  f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';
  document.body.appendChild(f);
- try{const d=f.contentWindow.document;d.open();d.write(html);d.close();}catch(e){return;}
+ try{const d=f.contentWindow.document;d.open();d.write(window.NTI18N?NTI18N.html(html):html);d.close();}catch(e){return;}
  setTimeout(()=>{try{f.contentWindow.focus();f.contentWindow.print();}catch(e){}},250);
 };
 K.poweredByText=()=>'Powered by '+C.vendorName+' — '+C.vendorPhone;
@@ -382,6 +383,10 @@ function renderDashboard(el){
 }
 
 /* ================= settings ================= */
+// Language on this device (nt-i18n.js): the switch fills the data-nt-lang box.
+function langCardHtml(){
+ return '<div class="card"><h3>Language</h3><p class="muted" style="margin-bottom:10px">The app is shown in this language on this device. Businesses in Togo, Côte d’Ivoire and Cameroon read it in French by default.</p><div data-nt-lang style="font-size:15px"></div></div>';
+}
 function locCardHtml(){
  if(!user||user.role!=='owner')return '';
  const opt=(obj,sel,lab)=>Object.keys(obj).map(k=>'<option value="'+k+'"'+(k===sel?' selected':'')+'>'+esc(lab(k))+'</option>').join('');
@@ -400,7 +405,7 @@ async function saveLoc(){
 window.NT_LOC_CC=LOC_CC;
 function renderSettings(el){
  const st=S.settings;
- el.innerHTML='<div class="grid2"><div class="stack">'+locCardHtml()+'<div class="card"><h3>Dealership details</h3><div class="fgrid">'+
+ el.innerHTML='<div class="grid2"><div class="stack">'+langCardHtml()+locCardHtml()+'<div class="card"><h3>Dealership details</h3><div class="fgrid">'+
   '<label class="fld full"><span>Name shown on receipts and screens</span><input id="s_org" value="'+esc(st.org)+'"></label>'+
   '<label class="fld"><span>Contact phone</span><input id="s_phone" value="'+esc(st.phone||'')+'"></label>'+
   '<label class="fld"><span>Location</span><input id="s_location" value="'+esc(st.location||'')+'"></label></div>'+
@@ -693,7 +698,7 @@ function showLogin(msg){
   '<label class="fld" style="margin-bottom:12px"><span>Business name, username or email</span><input id="lu" type="text" autocomplete="username"></label>'+
   '<label class="fld"><span>Password</span><div class="pwwrap"><input id="lp" type="password" autocomplete="current-password"><button type="button" class="pwtoggle" data-pwtoggle="lp">Show</button></div></label>'+
   '<button class="btn pri" type="submit" style="margin-top:14px">Sign in</button>'+
-  '<p id="lerr" class="demo" style="display:'+(msg?'block':'none')+';color:#c0392b">'+esc(msg||'')+'</p></form></div>';
+  '<p id="lerr" class="demo" style="display:'+(msg?'block':'none')+';color:#c0392b">'+esc(msg||'')+'</p><div data-nt-lang class="demo" style="margin-top:14px;text-align:center"></div></form></div>';
  mountLoginReel();
  l.onclick=e=>{const pt=e.target.closest('[data-pwtoggle]');if(!pt)return;const inp=document.getElementById(pt.dataset.pwtoggle);if(inp){const show=inp.type==='password';inp.type=show?'text':'password';pt.textContent=show?'Hide':'Show';}};
  document.getElementById('lf').onsubmit=async e=>{
