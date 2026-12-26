@@ -65,7 +65,11 @@
         if (i % 2) { src += "(.+?)"; order.push(+parts[i]); }
         else { src += esc(parts[i]); if (parts[i].length > lit.length) lit = parts[i]; }
       }
-      templ.push({ re: new RegExp(src + "$"), order: order, fr: v, lit: lit, len: key.length });
+      var litAll = parts.filter(function (x, i) { return i % 2 === 0; }).join("").replace(/[\s\W]+/g, "");
+      templ.push({ re: new RegExp(src + "$"), key: key, order: order, fr: v, lit: lit, len: key.length, weak: litAll.length < 8 });
+      // "Sentence. {0}" where {0} is a button or link drawn separately: the sentence alone matches too
+      var bare = key.replace(/^\{\d+\}\s*/, "").replace(/\s*\{\d+\}$/, "");
+      if (bare !== key && !/\{\d+\}/.test(bare) && bare.length > 12 && !exact[bare]) exact[bare] = v.replace(/^\{\d+\}\s*/, "").replace(/\s*\{\d+\}$/, "");
     });
     templ.sort(function (a, b) { return b.lit.length - a.lit.length || b.len - a.len; });
     memo = Object.create(null);
@@ -79,6 +83,8 @@
       if (p.lit && k.indexOf(p.lit) === -1) continue;
       var m = k.match(p.re);
       if (!m) continue;
+      // a template that is mostly values ("{0} to {1}") must not swallow a sentence
+      if (p.weak && (m.slice(1).some(function (g) { return g.split(" ").length > 3; }) || (/^\s*\{\d+\}\s*\S{1,3}\s*\{\d+\}\s*$/.test(p.key) && !m.slice(1).some(function (g) { return /\d/.test(g); })))) continue;
       var vals = [];
       p.order.forEach(function (n, j) {
         var g = m[j + 1], tg = g.trim(), tr = exact[tg] || (/[A-Za-z]{3}/.test(tg) && tg !== k ? lookup(tg) : null);
@@ -87,10 +93,11 @@
       return p.fr.replace(/\{(\d+)\}/g, function (_, n) { return vals[+n] != null ? vals[+n] : ""; });
     }
     for (var d = 0; d < DATE_PATTERNS.length; d++) { var dm = k.match(DATE_PATTERNS[d][0]); if (dm) return DATE_PATTERNS[d][1](dm); }
-    if (k.indexOf(" · ") > 0) { // "Sat 26 Dec · Business name": each part on its own
-      var parts = k.split(" · "), changed = false;
+    var sep = k.indexOf(" · ") > 0 ? " · " : k.indexOf(" | ") > 0 ? " | " : null;
+    if (sep) { // "Sat 26 Dec · Business name": each part on its own
+      var parts = k.split(sep), changed = false;
       parts = parts.map(function (x) { var y = lookup(x); if (y) { changed = true; return y; } return x; });
-      if (changed) return parts.join(" · ");
+      if (changed) return parts.join(sep);
     }
     var nm = k.match(/^([\d.,\s]+)\s+([A-Za-z].*)$/); // "12 students"
     if (nm) { var rest = exact[nm[2]]; if (rest) return nm[1] + " " + rest; }
@@ -99,6 +106,7 @@
 
   // Full lookup: leading icons/emoji and trailing ":" "*" "…" are kept around the translated core.
   function fr(text) {
+    if (!exact) build();
     var k = norm(text);
     if (!k || !/[A-Za-z]/.test(k)) return null;
     if (k in memo) return memo[k];
@@ -184,12 +192,10 @@
       var w = nativeOpen.apply(window, arguments);
       if (w && lang === "fr") {
         try {
-          var doc = w.document, write = doc.write.bind(doc), buf = "";
-          // printed pages are usually written in one go; collect and translate on close
-          doc.write = function (h) { buf += h; };
-          doc.writeln = function (h) { buf += h + "\n"; };
-          var close = doc.close.bind(doc);
-          doc.close = function () { write(html(buf)); buf = ""; return close(); };
+          var doc = w.document, write = doc.write.bind(doc);
+          // pages written into a new window (printing) are translated as they are written
+          doc.write = function (h) { return write(html(h)); };
+          doc.writeln = function (h) { return write(html(h) + "\n"); };
         } catch (e) { /* another origin */ }
       }
       return w;
