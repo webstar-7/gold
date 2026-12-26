@@ -45,7 +45,14 @@ const fmtDate=s=>{if(!s)return '—';const d=parse(s);return d.getDate()+' '+MON
 const fmtDay=s=>{const d=parse(s);return DOW[d.getDay()]+' '+d.getDate()+' '+MON[d.getMonth()];};
 const nowTime=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes());};
 const timeOf=ts=>{if(!ts)return '';const d=new Date(ts);return pad(d.getHours())+':'+pad(d.getMinutes());};
-const money=n=>'GH₵'+Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+// Country and currency of this dealership (organizations.country / currency). Money follows it, and the
+// world gold price is converted into it. NYANSATEK's own plan is always billed in cedis.
+const LOC_CUR={GHS:['GH₵',2,'Ghana cedi'],NGN:['\u20A6',2,'Nigerian naira'],XOF:['CFA ',0,'West African CFA franc'],XAF:['FCFA ',0,'Central African CFA franc'],LRD:['L$',2,'Liberian dollar'],USD:['$',2,'US dollar']};
+const LOC_CC={GH:['Ghana','GHS'],NG:['Nigeria','NGN'],TG:['Togo','XOF'],CI:['C\u00F4te d\u2019Ivoire','XOF'],CM:['Cameroon','XAF'],LR:['Liberia','USD']};
+let LOC={country:'GH',currency:'GHS',s:'GH₵',d:2};
+function applyLoc(o){const cc=(o&&LOC_CC[o.country])?o.country:'GH';const cu=(o&&LOC_CUR[o.currency])?o.currency:LOC_CC[cc][1];LOC={country:cc,currency:cu,s:LOC_CUR[cu][0],d:LOC_CUR[cu][1]};}
+const CURS=()=>LOC.s.trim();
+const money=n=>LOC.s+Number(n||0).toLocaleString('en-US',{minimumFractionDigits:LOC.d,maximumFractionDigits:LOC.d});
 const sum=(a,f)=>a.reduce((s,x)=>s+(f?f(x):x),0);
 const firstName=n=>{n=String(n||'').replace(/^((mr|mrs|ms|dr|pharm|rev|pastor|elder|nurse|madam|hon|prof|deaconess|deacon)\.?\s+)+/i,'');return n.split(/\s+/)[0]||'';};
 const initials=n=>String(n||'?').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
@@ -375,9 +382,25 @@ function renderDashboard(el){
 }
 
 /* ================= settings ================= */
+function locCardHtml(){
+ if(!user||user.role!=='owner')return '';
+ const opt=(obj,sel,lab)=>Object.keys(obj).map(k=>'<option value="'+k+'"'+(k===sel?' selected':'')+'>'+esc(lab(k))+'</option>').join('');
+ return '<div class="card"><h3>Country and currency</h3><p class="muted" style="margin-bottom:10px">Rates, purchases and reports are shown in this currency, and the world gold price is converted into it. Changing it doesn\u2019t convert amounts you have already entered.</p><div class="fgrid">'+
+  '<label class="fld"><span>Country</span><select id="s_cc" onchange="document.getElementById(\'s_cur\').value=window.NT_LOC_CC[this.value][1]">'+opt(LOC_CC,LOC.country,k=>LOC_CC[k][0])+'</select></label>'+
+  '<label class="fld"><span>Currency</span><select id="s_cur">'+opt(LOC_CUR,LOC.currency,k=>LOC_CUR[k][2]+' ('+LOC_CUR[k][0].trim()+')')+'</select></label></div>'+
+  '<div style="margin-top:12px"><button class="btn pri" id="s_locsave">Save country and currency</button></div></div>';
+}
+async function saveLoc(){
+ const cc=document.getElementById('s_cc').value,cu=document.getElementById('s_cur').value;
+ const{error}=await sb.rpc('set_org_locale',{p_country:cc,p_currency:cu});
+ if(error){K.toast('Could not save: '+error.message,'bad');return;}
+ org.country=cc;org.currency=cu;applyLoc(org);
+ K.toast('Saved. Reloading to show '+LOC_CUR[cu][2]+'\u2026','ok');setTimeout(()=>location.reload(),900);
+}
+window.NT_LOC_CC=LOC_CC;
 function renderSettings(el){
  const st=S.settings;
- el.innerHTML='<div class="grid2"><div class="stack"><div class="card"><h3>Dealership details</h3><div class="fgrid">'+
+ el.innerHTML='<div class="grid2"><div class="stack">'+locCardHtml()+'<div class="card"><h3>Dealership details</h3><div class="fgrid">'+
   '<label class="fld full"><span>Name shown on receipts and screens</span><input id="s_org" value="'+esc(st.org)+'"></label>'+
   '<label class="fld"><span>Contact phone</span><input id="s_phone" value="'+esc(st.phone||'')+'"></label>'+
   '<label class="fld"><span>Location</span><input id="s_location" value="'+esc(st.location||'')+'"></label></div>'+
@@ -389,6 +412,7 @@ function renderSettings(el){
   ]).replace('<thead><tr><th class=""></th><th class=""></th></tr></thead>','')+'</div></div>'+
   '<div class="stack"><div class="card"><h3>Your data</h3><p class="muted" style="margin-bottom:12px">Everything here is stored securely online under your business account, backed up automatically. You can still download a plain copy any time.</p><button class="btn pri" data-act="backup">Download a backup (.json)</button></div>'+
   '<div class="card"><h3>Install on this device</h3><p class="muted" style="margin-bottom:12px">Add an icon for '+esc(C.name)+' so it opens like a regular app, without going through the browser address bar.</p><button class="btn pri" data-act="install">Add to desktop / home screen</button></div></div></div>';
+ const lb=el.querySelector('#s_locsave'); if(lb)lb.onclick=saveLoc;
  K.bind(el,{
   save:()=>{
    K.setting('org',el.querySelector('#s_org').value.trim()||C.name);
@@ -515,8 +539,8 @@ function renderGuide(el){
    sec('screens','What each screen does','<div class="gd-tabs">'+screens.map(x=>'<div><b>'+x[0]+'</b><span>'+x[2]+'</span>'+btn(x[1])+'</div>').join('')+'</div>')+
    sec('rates','Setting your buying and resale rates',ol([
     'Open <b>Gold Stock</b> and find <b>Buying &amp; resale rates</b>. '+btn('stock'),
-    'Type the <b>Rate per Pound (GH₵)</b> used for refined gold and the <b>Rate per Blade (GH₵)</b> used for box gold.',
-    'Type the <b>Resale rate per pound-equivalent (GH₵)</b>, which is what you expect to sell at.',
+    'Type the <b>Rate per Pound ('+CURS()+')</b> used for refined gold and the <b>Rate per Blade ('+CURS()+')</b> used for box gold.',
+    'Type the <b>Resale rate per pound-equivalent ('+CURS()+')</b>, which is what you expect to sell at.',
     'Tap <b>Save rates</b>. Every new purchase uses these rates until you change them; <b>Your rate history</b> keeps the old ones.'])+
     '<p class="muted">The <b>World Gold Market</b> card on the same screen shows the world price and the dollar rate as a guide. It does not change your rates for you.</p>')+
    buy(false)+
@@ -624,7 +648,7 @@ async function boot(session){
   document.getElementById('suspend-signout').onclick=signOut;
   return;
  }
- org=orgRow;
+ org=orgRow; applyLoc(org);
  user={id:profile.id,name:profile.display_name||profile.full_name||profile.login_username||'User',role:profile.role};
  const t=await fetchTenantData(org.id);
  S={t,settings:buildSettings(org)};
@@ -634,7 +658,7 @@ async function boot(session){
 async function bootFromCache(uid){
  const c=loadCachedBoot(uid);
  if(!c)return false;
- org=c.org;user=c.user;S={t:c.t,settings:buildSettings(c.org)};
+ org=c.org;applyLoc(org);user=c.user;S={t:c.t,settings:buildSettings(c.org)};
  K.toast('Offline — showing your last saved data from this device','warn');
  enterApp();
  return true;
@@ -864,9 +888,10 @@ const seedMarketHist=()=>{
 };
 const fetchLiveMarket=async()=>{
  try{
-  const{data,error}=await sb.functions.invoke('world-gold-price');
-  if(error||!data||!data.usdOz||!data.usdGhs)throw error||new Error('bad response');
-  K.setting('worldGoldUsdOz',data.usdOz);K.setting('usdGhsRate',data.usdGhs);
+  const{data,error}=await sb.functions.invoke('world-gold-price',{body:{currency:LOC.currency}});
+  const fx=LOC.currency==='GHS'?data&&data.usdGhs:data&&data.usdLocal;   // USD -> this dealership's currency
+  if(error||!data||!data.usdOz||!fx)throw error||new Error('bad response');
+  K.setting('worldGoldUsdOz',data.usdOz);K.setting('usdGhsRate',fx);
   marketLive=true;marketAsOf=data.asOf;
   seedMarketHist();
   return true;
@@ -996,7 +1021,7 @@ const GOLD={
    K.bind(el,{
     newcash:()=>K.formModal({title:'Record cash received',fields:[
       {k:'date',l:'Date',t:'date',req:1,def:today()},
-      {k:'amount',l:'Amount (GH₵)',t:'number',step:'0.01',req:1},
+      {k:'amount',l:'Amount ('+CURS()+')',t:'number',step:'0.01',req:1},
       {k:'note',l:'Note',w:'full',def:'Weekly float'}
      ],onSave:v=>{add('cashfloat',{date:v.date,amount:Number(v.amount),note:v.note});K.log('Cash float received: '+money(v.amount));K.toast('Recorded','ok');draw();}})
    });
@@ -1030,7 +1055,7 @@ const GOLD={
       ['World gold price','$'+pt.usdOz.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' / oz'],
       ['World gold price (pound-unit)','$'+d.usdPerPound.toFixed(2)+' / lb'],
       ['World gold price (common 16oz lb)','$'+d.usdPerAvoirdupoisLb.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' / lb'],
-      ['USD ⇄ GHS',pt.ghs.toFixed(2)],
+      ['USD ⇄ '+LOC.currency,pt.ghs.toFixed(2)],
       ['World price / gram','$'+d.usdPerGram.toFixed(2)+' ≈ '+money(d.ghsPerGram)],
       ['World equivalent / pound-unit',money(d.ghsPerPound)]
      ])+'<p class="muted small" style="margin-top:8px">Two different "pounds" shown on purpose: <b>pound-unit</b> matches your own buying-rate unit (7.75g, same as Rate per Pound below); <b>common 16oz lb</b> is the everyday avoirdupois pound (453.6g) some clients may compare against international quotes with.</p>'+
@@ -1064,14 +1089,14 @@ const GOLD={
      '<div class="card"><h3>World Gold Market <span class="badge b-mute" id="marketbadge" style="font-weight:600">checking…</span></h3><div id="marketbox"></div>'+
       '<div class="fgrid" style="margin-top:12px">'+
        '<label class="fld"><span>Anchor: world price (USD/oz)</span><input id="mk_oz" type="number" step="0.01" value="'+(K.setting('worldGoldUsdOz'))+'"></label>'+
-       '<label class="fld"><span>Anchor: USD → GHS rate</span><input id="mk_fx" type="number" step="0.01" value="'+(K.setting('usdGhsRate'))+'"></label>'+
+       '<label class="fld"><span>Anchor: USD → '+LOC.currency+' rate</span><input id="mk_fx" type="number" step="0.01" value="'+(K.setting('usdGhsRate'))+'"></label>'+
       '</div>'+
       '<button class="btn sm" style="margin-top:8px" data-act="resetmarket">Reset live feed to these anchors</button>'+
      '</div>'+
      '<div class="card"><h3>Buying &amp; resale rates</h3>'+
-      '<label class="fld" style="margin-bottom:10px"><span>Rate per Pound (GH₵)</span><input id="rf_pound" type="number" step="0.01" value="'+rt.pound+'"></label>'+
-      '<label class="fld" style="margin-bottom:10px"><span>Rate per Blade (GH₵)</span><input id="rf_blade" type="number" step="0.01" value="'+rt.blade+'"></label>'+
-      '<label class="fld"><span>Resale rate per pound-equivalent (GH₵)</span><input id="rf_resale" type="number" step="0.01" value="'+rt.resale+'"></label>'+
+      '<label class="fld" style="margin-bottom:10px"><span>Rate per Pound ('+CURS()+')</span><input id="rf_pound" type="number" step="0.01" value="'+rt.pound+'"></label>'+
+      '<label class="fld" style="margin-bottom:10px"><span>Rate per Blade ('+CURS()+')</span><input id="rf_blade" type="number" step="0.01" value="'+rt.blade+'"></label>'+
+      '<label class="fld"><span>Resale rate per pound-equivalent ('+CURS()+')</span><input id="rf_resale" type="number" step="0.01" value="'+rt.resale+'"></label>'+
       '<button class="btn pri" style="margin-top:12px" data-act="saverates">Save rates</button>'+
      '</div>'+
      '<div class="card"><h3>Your rate history</h3><div id="ratechart"></div></div>'+
@@ -1190,7 +1215,7 @@ const GOLD={
     el.querySelector('#ltabs').onclick=e=>{const b=e.target.closest('[data-act=tab]');if(b){st.tab=+b.dataset.id;drawTabs();paint();bind();}};
     const body=el.querySelector('#lbody');
     body.onclick=e=>{
-     if(e.target.closest('[data-act=newexp]'))return K.formModal({title:'Add expense',fields:[{k:'date',l:'Date',t:'date',req:1,def:today()},{k:'category',l:'Category',t:'select',opts:['Security','Assay fees','Rent','Transport','Other'],blank:false},{k:'amount',l:'Amount (GH₵)',t:'number',step:'0.01',req:1},{k:'note',l:'Note',w:'full'}],
+     if(e.target.closest('[data-act=newexp]'))return K.formModal({title:'Add expense',fields:[{k:'date',l:'Date',t:'date',req:1,def:today()},{k:'category',l:'Category',t:'select',opts:['Security','Assay fees','Rent','Transport','Other'],blank:false},{k:'amount',l:'Amount ('+CURS()+')',t:'number',step:'0.01',req:1},{k:'note',l:'Note',w:'full'}],
       onSave:v=>{add('expenses',{date:v.date,category:v.category,amount:Number(v.amount),note:v.note});K.log('Expense '+money(v.amount)+' — '+v.category);K.toast('Expense recorded','ok');paint();bind();}});
     };
    };

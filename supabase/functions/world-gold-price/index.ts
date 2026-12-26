@@ -22,6 +22,9 @@
 // Call from the app:
 //   const { data, error } = await sb.functions.invoke('world-gold-price');
 //   // data: { usdOz: number, usdGhs: number, asOf: string, source: string }
+// For a dealership outside Ghana, pass its currency:
+//   sb.functions.invoke('world-gold-price', { body: { currency: 'XOF' } })
+//   // data also has usdLocal (USD -> that currency) and currency.
 
 Deno.serve(async (req) => {
   const cors = {
@@ -44,6 +47,9 @@ Deno.serve(async (req) => {
     const fxRes = await fetch("https://open.er-api.com/v6/latest/USD");
     const fxJson = await fxRes.json().catch(() => null);
     const usdGhs = fxJson?.rates?.GHS;
+    const body = req.method === "POST" ? await req.json().catch(() => ({})) : {};
+    const currency = /^[A-Z]{3}$/.test(String(body?.currency || "")) ? String(body.currency) : "GHS";
+    const usdLocal = fxJson?.rates?.[currency];
     if (!fxRes.ok || !usdGhs) {
       return new Response(JSON.stringify({ error: "Forex fetch failed", status: fxRes.status, detail: fxJson }), {
         status: 502,
@@ -55,8 +61,10 @@ Deno.serve(async (req) => {
       JSON.stringify({
         usdOz: Number(usdOz),
         usdGhs: Number(usdGhs),
+        currency,
+        usdLocal: usdLocal ? Number(usdLocal) : null,
         asOf: new Date().toISOString(),
-        source: "gold-api.com (XAU/USD) + open.er-api.com (USD/GHS)",
+        source: `gold-api.com (XAU/USD) + open.er-api.com (USD/${currency})`,
       }),
       { headers: { ...cors, "Content-Type": "application/json" } }
     );
